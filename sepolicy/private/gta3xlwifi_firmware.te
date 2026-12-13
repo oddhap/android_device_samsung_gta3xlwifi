@@ -1,0 +1,16 @@
+# The port kernel enforces system:firmware_load for direct firmware reads in
+# the requesting process context, and for user-helper completion in the
+# ueventd context. Android 17 defines the permission that Android 14 left
+# unknown (and therefore allowed). Grant it only to the observed loaders:
+# the camera HAL (FIMC-IS), the media codec HAL (MFC) and ueventd fallback.
+# vendor_firmware_file is a vendor-only Samsung type that platform policy
+# cannot name; vendor_file_type is its public attribute. The kernel only
+# loads firmware from its fixed firmware search paths. hal_omx_server is
+# exactly the vendor mediacodec domain (hal_codec2_server also has the
+# platform software codec, which needs no firmware).
+allow hal_camera_server vendor_file_type:system firmware_load;
+allow hal_omx_server vendor_file_type:system firmware_load;
+allow ueventd self:system firmware_load;
+# Physical build-31 boot: abox requests the audio DSP firmware from a
+# kernel worker, so the hook checks the kernel context itself.
+allow kernel vendor_file_type:system firmware_load;

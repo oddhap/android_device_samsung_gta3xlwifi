@@ -1,0 +1,6 @@
+# Retained Samsung vendor API28 predates the Android17 ashmem/memfd transition.
+# Same old-vendor compatibility rule as system/sepolicy/vendor/ashmem/ashmem_allow.te.
+# The prebuilt vendor cannot carry this newly introduced platform type itself.
+# Only the libcutils API node gains open; direct ashmem_device restrictions stay.
+# Keep all Android17 and Samsung assertions; never force unsupported memfd use.
+allow domain ashmem_libcutils_device:chr_file open;

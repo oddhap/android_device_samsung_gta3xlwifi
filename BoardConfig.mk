@@ -36,6 +36,12 @@ BOARD_KERNEL_BASE := 0x10000000
 BOARD_KERNEL_PAGESIZE := 2048
 BOARD_BOOT_HEADER_VERSION := 1
 BOARD_MKBOOTIMG_ARGS := --header_version 1 --kernel_offset 0x00008000 --ramdisk_offset 0x01000000 --tags_offset 0x00000100 --board SRPSA25A005KU
+# Fixed boot image header OS patch level (Samsung TEE keymaster input). The
+# installed TWRP header carries the same word (0x220001ab), so monthly
+# security updates must not raise it; ro.build.version.security_patch keeps
+# following the platform. Raising it is one-way for the FBE key blobs and
+# needs a reviewed TWRP header change. Used by mkbootimg.mk/releasetools.py.
+BOOT_SECURITY_PATCH := 2026-11-01
 BOARD_KERNEL_CMDLINE := androidboot.hardware=exynos7904 androidboot.selinux=enforcing
 BOARD_RECOVERY_MKBOOTIMG_ARGS := --header_version 1 --kernel_offset 0x00008000 --ramdisk_offset 0x01000000 --tags_offset 0x00000100 --board SRPSA25A005RU
 BOARD_PREBUILT_DTBOIMAGE := $(DEVICE_PATH)/prebuilt/dtbo.img
@@ -54,14 +60,15 @@ BOARD_BOOTIMAGE_PARTITION_SIZE := 33554432
 BOARD_RECOVERYIMAGE_PARTITION_SIZE := 47185920
 BOARD_SYSTEMIMAGE_PARTITION_SIZE := 3196059648
 BOARD_VENDORIMAGE_PARTITION_SIZE := 343932928
-BOARD_PRODUCTIMAGE_PARTITION_SIZE := 327155712
 BOARD_CACHEIMAGE_PARTITION_SIZE := 159383552
 BOARD_SYSTEMIMAGE_FILE_SYSTEM_TYPE := ext4
-BOARD_PRODUCTIMAGE_FILE_SYSTEM_TYPE := ext4
 BOARD_CACHEIMAGE_FILE_SYSTEM_TYPE := ext4
 BOARD_FLASH_BLOCK_SIZE := 131072
 TARGET_COPY_OUT_VENDOR := vendor
-TARGET_COPY_OUT_PRODUCT := product
+# No product image: the physical product partition is too small for the
+# official MindTheGapps 17 ZIP. Product content lives in system (like
+# system_ext); the partition itself is left untouched and unused.
+TARGET_COPY_OUT_PRODUCT := system/product
 BOARD_PREBUILT_VENDORIMAGE := $(DEVICE_PATH)/prebuilt/vendor.img
 
 # Preserve stock vendor policy. Do not allow permissive domains or disable
@@ -100,3 +107,17 @@ BOARD_SEPOLICY_M4DEFS += gta3xlwifi_stock_removable_fs=true
 # Real legacy v1 fscrypt keyring API; never disable userdata encryption.
 SOONG_CONFIG_gta3xlwifi += legacy_fscrypt
 SOONG_CONFIG_gta3xlwifi_legacy_fscrypt := true
+
+# Explicit Samsung policy port: preserve current/vendor assertions and enforcing debug domains.
+BOARD_SEPOLICY_M4DEFS += gta3xlwifi_strict_legacy_vendor=true
+
+# Kernel-mounted read-only system root needs the real v1 cpuacct mountpoint.
+# Init mounts cpuacct here and applies ownership to the mounted controller.
+BOARD_ROOT_EXTRA_FOLDERS += acct
+
+# Retained Samsung mapper/allocator 2.0 are genuine HALs in both ABIs.
+# Select libui's existing legacy path; actual HAL loading remains mandatory.
+$(call soong_config_set_bool,libui,legacy_gralloc,true)
+
+# Immutable SAR root needs the real metadata bind-mount point.
+BOARD_ROOT_EXTRA_FOLDERS += metadata

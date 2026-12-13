@@ -14,3 +14,13 @@ on post-fs-data
     mkdir /data/vendor/wifi/wpa 0770 wifi wifi
     mkdir /data/vendor/bluetooth 0770 bluetooth bluetooth
     restorecon_recursive /data/vendor
+
+# Legacy physical layout: vendor mount_all already mounts cache on fs.
+# Hardware init is imported before system service rc files. Populate the real
+# metadata view before aconfigd retries on post-fs, retaining compiled flag values.
+# Only this new directory is bound; existing cache files and userdata are retained.
+on post-fs
+    mkdir /cache/gta3xlwifi_metadata 0755 root root
+    restorecon_recursive /cache/gta3xlwifi_metadata
+    mount none /cache/gta3xlwifi_metadata /metadata bind
+    restorecon_recursive /metadata

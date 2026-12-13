@@ -17,3 +17,12 @@ on init
 # behavior intact. This hook runs only after Android requests shutdown/reboot.
 on shutdown
     stop mobicore
+
+# Development test ROM: enable the retained authenticated USB ADB transport before
+# framework UI is available. No TCP listener or authentication bypass is added.
+# The preserved vendor USB rc remains the sole configfs owner (value 2).
+on post-fs-data
+    setprop persist.sys.usb.config adb
+
+on boot
+    setprop sys.usb.config adb

@@ -10,3 +10,11 @@ genfscon sysfs /devices/platform/13840000.i2c/i2c-7/7-003d/s2mu005-charger/power
 
 # Health reads the OTG supply status after successfully classifying its type.
 genfscon sysfs /devices/platform/13840000.i2c/i2c-7/7-003d/s2mu005-charger/power_supply/otg/online u:object_r:sysfs_batteryinfo:s0
+
+genfscon sysfs /devices/virtual/misc/gta3xlwifi_netpolicy/dev u:object_r:sysfs_gta3xlwifi_netpolicy:s0
+genfscon sysfs /devices/virtual/misc/xt_qtaguid/dev u:object_r:sysfs_gta3xlwifi_qtaguid:s0
+genfscon sysfs /module/xt_qtaguid/parameters/passive u:object_r:sysfs_gta3xlwifi_qtaguid:s0
+genfscon sysfs /module/xt_qtaguid/parameters/tag_tracking_passive u:object_r:sysfs_gta3xlwifi_qtaguid:s0
+
+# Only the sec_battery charge hold node (LineageOS Charging control).
+genfscon sysfs /devices/platform/battery/power_supply/battery/hmt_ta_charge u:object_r:sysfs_gta3xlwifi_charging_control:s0

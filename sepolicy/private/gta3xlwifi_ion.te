@@ -1,0 +1,42 @@
+# Samsung Mali HIDL2 clients on the retained Linux4.4 ION allocator.
+# Restore the legacy read interface only for the actual graphics clients.
+# Keep current Android17 and Samsung assertions and enforcement intact.
+allow { hal_graphics_allocator_server hal_graphics_composer_server surfaceflinger bootanim } ion_device:chr_file r_file_perms;
+
+# Physical Android17 first UI: these clients fail ion_open with EACCES.
+# Scope the retained allocator read API to the observed platform clients only.
+# Keep rendering-failure guards, generic device denials and all assertions.
+# Physical build-66 test: AudioFX (platform_app_36, Android 17 domain for
+# platform apps targeting SDK < 37) fails ion_open, so HWUI aborts. Owner
+# approved (2026-12-12) platform_app_all = { platform_app platform_app_36 }.
+allow { system_server mediaswcodec platform_app_all priv_app system_app } ion_device:chr_file r_file_perms;
+
+# Physical build-31 camera test: cameraserver maps legacy Gralloc camera
+# buffers through the retained ION read API and fails with EIO when denied.
+allow cameraserver ion_device:chr_file r_file_perms;
+
+# Physical build-33 tests: the permission dialog (permissioncontroller_app)
+# and DownloadProvider (mediaprovider) fail ion_open, so their HWUI never
+# draws; mediaserver (NuPlayer) probes it too (owner requested).
+allow { permissioncontroller_app mediaprovider mediaserver } ion_device:chr_file r_file_perms;
+
+# Physical build-40 GApps test: Play Store (priv_app_36, Android 17 domain for
+# privileged apps targeting SDK < 37) and Play services UI (gmscore_app) fail
+# ion_open, so HWUI aborts. Owner requested priv_app, priv_app_36,
+# priv_app_all and gmscore_app; priv_app_all = { priv_app priv_app_36 }.
+allow { priv_app_all gmscore_app } ion_device:chr_file r_file_perms;
+
+# Physical build-44 OTA test: the LineageOS Updater (updater_app) fails
+# ion_open, so HWUI aborts and the Updater cannot be used. Owner approved
+# (2026-11-22) the same scoped read API as gmscore_app.
+allow updater_app ion_device:chr_file r_file_perms;
+
+# Physical build-56 check: the Widevine DRM HAL (hal_drm_default, attribute
+# hal_drm_server) fails ion_open with { read write }, so Widevine cannot
+# provision. Owner approved (2026-11-28) restoring the Android 11 platform
+# rule this vendor was built against (prebuilts/api/30.0 hal_drm.te).
+allow hal_drm_server ion_device:chr_file rw_file_perms;
+
+# The retained Samsung Mali allocator opens ION in ordinary app processes.
+# Restore only the read-side graphics interface on this legacy product.
+allow { untrusted_app_all -runas_app } ion_device:chr_file { getattr open read ioctl map };

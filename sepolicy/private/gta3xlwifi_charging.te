@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+# LineageOS Charging control served from system_ext (vendor image unchanged). The service
+# reads and writes only the sec_battery charge hold node; system_server is already a
+# hal_lineage_health client (device/lineage/sepolicy).
+type gta3xlwifi_charging_control, domain, coredomain;
+type gta3xlwifi_charging_control_exec, system_file_type, exec_type, file_type;
+init_daemon_domain(gta3xlwifi_charging_control)
+hal_server_domain(gta3xlwifi_charging_control, hal_lineage_health)
+binder_use(gta3xlwifi_charging_control)
+
+type sysfs_gta3xlwifi_charging_control, fs_type, sysfs_type;
+allow gta3xlwifi_charging_control sysfs_gta3xlwifi_charging_control:file rw_file_perms;
+# init only changes owner/mode of the node (on init chown/chmod in the service rc).
+allow init sysfs_gta3xlwifi_charging_control:file { getattr setattr };
+# Canonical path /sys/devices/platform/battery/power_supply/battery/hmt_ta_charge (no symlink).
+allow gta3xlwifi_charging_control sysfs:dir search;
+allow gta3xlwifi_charging_control sysfs_batteryinfo:dir search;

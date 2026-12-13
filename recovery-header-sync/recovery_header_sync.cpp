@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Non-A/B OTA helper: synchronize only a recognized TWRP boot-header OS word.
+// Non-A/B test OTA preflight: inspect recognized recovery, never write its partition.
 #include <algorithm>
 #include <array>
 #include <cerrno>
@@ -29,6 +29,12 @@ constexpr KnownRecovery kKnownRecoveries[] = {
     {38979600, "0c641ba8f29bd9a4063cf9e8670dfc84124bc926f7bead643977685827306cc6"},
     {38981648, "d8878895ec55959e9f3697c1ee3e8a983e304067a2cde26baa51d00fe664b751"},
     {40275984, "5eb6d0f8fbb75f08d7156d3de1118fc429eff44543fd61e6a7c1b8c99dc21239"},
+    // Owner-approved 2026-11-21 (choice a): crypto script accepts a system patch
+    // month newer than the fixed header month; kernel and DTBO unchanged.
+    {40271888, "01e34bd1051135bf4b7e8a024bf28f70499f742cdc842d8434ee2037cf59c8e3"},
+    // Owner-approved 2026-11-21: TWRP fstab without /product and ABGR colour
+    // (recovery 33875693...); kernel, DTBO and header word unchanged.
+    {40271888, "de91185c3dbbed822612c5478780aa0bd4cb1c77c0b20c42e29cd0301b3b65bb"},
 };
 constexpr char kStatus[] = "/tmp/gta3xlwifi-recovery-header.status";
 
@@ -89,7 +95,7 @@ void Status(const char* path, const char* result) {
     Require(fsync(fd.value) == 0, "Cannot synchronize temporary status");
 }
 void ValidateWord(uint32_t word) {
-    Require((word >> 11) == (14U << 14), "Only tested Android 14 recovery compatibility is supported");
+    Require((word >> 11) == (17U << 14), "Target must use the actual Android 17 boot-header version");
     Require((word & 15) >= 1 && (word & 15) <= 12 && ((word >> 4) & 127) >= 20,
             "Invalid recovery patch level");
 }
@@ -97,9 +103,8 @@ void ValidateWord(uint32_t word) {
 
 int main(int argc, char** argv) {
     try {
-        Require(argc >= 3, "Usage: recovery-header-sync --preflight|--apply OS_WORD");
-        bool apply = std::strcmp(argv[1], "--apply") == 0;
-        Require(apply || std::strcmp(argv[1], "--preflight") == 0, "Unknown mode");
+        Require(argc >= 3, "Usage: recovery-header-sync --preflight OS_WORD");
+        Require(std::strcmp(argv[1], "--preflight") == 0, "Only read-only preflight is supported");
         errno = 0;
         char* end = nullptr;
         unsigned long value = std::strtoul(argv[2], &end, 0);
@@ -124,9 +129,9 @@ int main(int argc, char** argv) {
             Require(realpath(kByName, canonical) != nullptr && std::strcmp(canonical, kBlock) == 0,
                     "Unexpected RECOVERY partition path");
         }
-        Fd fd(open(path, O_RDWR | O_CLOEXEC | O_NOFOLLOW | O_SYNC));
-        Require(fd.value >= 0, "Cannot open RECOVERY for synchronization");
-        Require(flock(fd.value, LOCK_EX) == 0, "Cannot lock RECOVERY");
+        Fd fd(open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW));
+        Require(fd.value >= 0, "Cannot open RECOVERY for read-only preflight");
+        Require(flock(fd.value, LOCK_SH) == 0, "Cannot lock RECOVERY");
         struct stat st;
         Require(fstat(fd.value, &st) == 0, "Cannot inspect RECOVERY");
         uint64_t bytes = 0;
@@ -149,56 +154,21 @@ int main(int argc, char** argv) {
                 }
             }
         }
-        if (!recognized) {
-            Status(status, "unsupported");
-            std::puts("Recovery is not the recognized TWRP image; left unchanged.");
-            return 0;
-        }
+        Require(recognized != nullptr, "Unrecognized recovery: installation is blocked");
         uint32_t current = Word(original);
+        if (current != target) {
+            Status(status, "mismatch");
+            throw std::runtime_error("Recovery OS/SPL does not match this Android 17 target; no recovery change is performed");
+        }
         ValidateWord(current);
-        Require((target & 2047) >= (current & 2047), "Refusing a recovery patch-level downgrade");
-        if (!apply) {
-            Status(status, "supported");
-            std::puts("Recognized TWRP: recovery header preflight passed.");
-            return 0;
-        }
-        if (target == current) {
-            Status(status, "synchronized");
-            std::puts("TWRP header already matches this ROM; no partition write needed.");
-            return 0;
-        }
-        auto updated = original;
-        for (unsigned int i = 0; i < 4; ++i) updated[44 + i] = (target >> (8 * i)) & 255;
         std::array<uint8_t, 512> latest;
         Read(fd.value, latest.data(), latest.size(), 0);
-        Require(latest == original, "Recovery header changed after preflight");
-        try {
-            // One aligned sector, with only the four metadata bytes changed.
-            Write(fd.value, updated.data(), updated.size(), 0);
-#ifdef RECOVERY_HEADER_SYNC_HOST_TEST
-            if (std::getenv("GTA3XLWIFI_TEST_FAIL_AFTER_WRITE")) {
-                throw std::runtime_error("Injected test failure after header write");
-            }
-#endif
-            Require(fsync(fd.value) == 0, "Cannot synchronize RECOVERY write");
-            Read(fd.value, latest.data(), latest.size(), 0);
-            Require(latest == updated && Identity(fd.value, recognized->bytes) == recognized->identity,
-                    "RECOVERY readback failed");
-            Status(status, "synchronized");
-        } catch (...) {
-            Write(fd.value, original.data(), original.size(), 0);
-            Require(fsync(fd.value) == 0, "RECOVERY rollback synchronization failed");
-            Read(fd.value, latest.data(), latest.size(), 0);
-            Require(latest == original && Identity(fd.value, recognized->bytes) == recognized->identity,
-                    "RECOVERY rollback verification failed");
-            std::fputs("Original recovery header restored after synchronization failure.\n", stderr);
-            throw;
-        }
-        std::printf("TWRP header synchronized: 0x%08x -> 0x%08x; image payload unchanged.\n",
-                    current, target);
+        Require(latest == original, "Recovery header changed during preflight");
+        Status(status, "matching");
+        std::puts("Recognized recovery and target OS/SPL match; partition remains unchanged. This is not FBE runtime proof.");
         return 0;
     } catch (const std::exception& error) {
-        std::fprintf(stderr, "Recovery header synchronization failed: %s\n", error.what());
+        std::fprintf(stderr, "Read-only recovery preflight failed: %s\n", error.what());
         return 1;
     }
 }

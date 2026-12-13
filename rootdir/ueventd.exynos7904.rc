@@ -217,3 +217,6 @@
 # Separate framework QoS endpoints; original vendor endpoints keep their policy.
 /dev/gta3xlwifi_cluster0_min 0660 system system
 /dev/gta3xlwifi_cluster1_min 0660 system system
+
+# Exclusive netd lease; must be imported by the derived vendor ueventd configuration.
+/dev/gta3xlwifi_netpolicy 0400 root root

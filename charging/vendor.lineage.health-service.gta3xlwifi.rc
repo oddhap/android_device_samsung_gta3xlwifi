@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+on init
+    # Only the charge hold node is delegated (LineageOS Charging control).
+    chown system system /sys/devices/platform/battery/power_supply/battery/hmt_ta_charge
+    chmod 0660 /sys/devices/platform/battery/power_supply/battery/hmt_ta_charge
+
+service gta3xlwifi_charging_control /system_ext/bin/hw/vendor.lineage.health-service.gta3xlwifi
+    class hal
+    user system
+    group system

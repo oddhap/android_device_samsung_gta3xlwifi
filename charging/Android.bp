@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: Apache-2.0
+package {
+    default_applicable_licenses: ["device_samsung_gta3xlwifi_license"],
+}
+
+// LineageOS Charging control (vendor.lineage.health IChargingControl) on the kernel charge
+// hold. Served from system_ext: the reviewed vendor image stays byte-identical.
+cc_binary {
+    name: "vendor.lineage.health-service.gta3xlwifi",
+    system_ext_specific: true,
+    relative_install_path: "hw",
+    srcs: ["ChargingControl.cpp"],
+    init_rc: ["vendor.lineage.health-service.gta3xlwifi.rc"],
+    vintf_fragments: ["vendor.lineage.health-service.gta3xlwifi.xml"],
+    shared_libs: [
+        "libbase",
+        "libbinder_ndk",
+        "vendor.lineage.health-V2-ndk",
+    ],
+    cflags: ["-Wall", "-Wextra", "-Werror"],
+}
+
+cc_test_host {
+    name: "gta3xlwifi-charge-hold-test",
+    srcs: ["ChargeHoldTest.cpp"],
+    gtest: false,
+    cflags: ["-Wall", "-Wextra", "-Werror", "-UNDEBUG"],
+    cpp_std: "c++17",
+}

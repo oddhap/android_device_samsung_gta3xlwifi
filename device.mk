@@ -9,12 +9,12 @@ PRODUCT_AAPT_CONFIG := normal
 PRODUCT_AAPT_PREF_CONFIG := hdpi
 TARGET_SCREEN_WIDTH := 1200
 TARGET_SCREEN_HEIGHT := 1920
-TARGET_EXCLUDES_AUDIOFX := true
 PRODUCT_ENFORCE_VINTF_MANIFEST := true
 PRODUCT_USE_DYNAMIC_PARTITIONS := false
 PRODUCT_BUILD_SUPER_PARTITION := false
 PRODUCT_BUILD_SYSTEM_IMAGE := true
-PRODUCT_BUILD_PRODUCT_IMAGE := true
+# Product is part of system (see BoardConfig.mk); no separate product image.
+PRODUCT_BUILD_PRODUCT_IMAGE := false
 PRODUCT_BUILD_VENDOR_IMAGE := false
 PRODUCT_BUILD_RECOVERY_IMAGE := true
 
@@ -39,6 +39,14 @@ PRODUCT_SYSTEM_PROPERTIES += \
     ro.hardware.vulkan=universal7904 \
     ro.hardware.gralloc=exynos7904
 
+# The legacy Mali EGL driver rejects partial damage updates on some app surfaces.
+PRODUCT_SYSTEM_PROPERTIES += debug.hwui.use_partial_updates=false
+
+# OTA index for the built-in LineageOS Updater (HTTPS without redirects).
+# Published by integration/lineage-24.0/tools/publish-ota-release24.py.
+PRODUCT_SYSTEM_PROPERTIES += \
+    lineage.updater.uri=https://raw.githubusercontent.com/oddhap/android_build_samsung_gta3xlwifi/ota/{device}.json
+
 PRODUCT_SYSTEM_DEFAULT_PROPERTIES += \
     ro.hardware=exynos7904 \
     ro.kernel.ebpf.supported=false
@@ -49,6 +57,11 @@ PRODUCT_SYSTEM_DEFAULT_PROPERTIES += \
 PRODUCT_PACKAGES += framework_compatibility_matrix.gta3xlwifi.3.xml libaudiohal@4.0
 PRODUCT_PACKAGES += gta3xlwifi_framework_legacy_sdk_manifest
 PRODUCT_PACKAGES += gta3xlwifi_recovery_header_sync
+# Static stage one precedes Android17 selinux_setup and second_stage.
+PRODUCT_PACKAGES += gta3xlwifi_first_stage_init
+
+# LineageOS Charging control on the kernel charge hold (system_ext; vendor unchanged).
+PRODUCT_PACKAGES += vendor.lineage.health-service.gta3xlwifi
 
 # Select the device-specific iptables/qtaguid implementation.
 PRODUCT_SYSTEM_DEFAULT_PROPERTIES += ro.gta3xlwifi.legacy_networking=true
@@ -76,6 +89,29 @@ PRODUCT_PRODUCT_PROPERTIES += \
     ro.product.product.cpu.abilist64=arm64-v8a \
     ro.product.product.cpu.abilist32=armeabi-v7a,armeabi
 
+# Android 13+ starts only the Bluetooth profiles enabled here. A2DP source and
+# AVRCP target use the vendor HIDL 2.0 software datapath (btaudio shim). LE Audio
+# has no HIDL 2.0 support and HFP has no SCO path in the shim, so both stay off.
+PRODUCT_PRODUCT_PROPERTIES += \
+    bluetooth.profile.a2dp.source.enabled=true \
+    bluetooth.profile.avrcp.target.enabled=true \
+    bluetooth.profile.bas.client.enabled=true \
+    bluetooth.profile.gatt.enabled=true \
+    bluetooth.profile.hid.host.enabled=true \
+    bluetooth.profile.opp.enabled=true \
+    bluetooth.profile.pan.nap.enabled=true \
+    bluetooth.profile.pan.panu.enabled=true \
+    bluetooth.profile.bap.broadcast.assist.enabled=false \
+    bluetooth.profile.bap.broadcast.source.enabled=false \
+    bluetooth.profile.bap.unicast.client.enabled=false \
+    bluetooth.profile.bass.client.enabled=false \
+    bluetooth.profile.ccp.server.enabled=false \
+    bluetooth.profile.csip.set_coordinator.enabled=false \
+    bluetooth.profile.hap.client.enabled=false \
+    bluetooth.profile.hfp.ag.enabled=false \
+    bluetooth.profile.mcp.server.enabled=false \
+    bluetooth.profile.vcp.controller.enabled=false
+
 # Samsung Android 11 vendor policy is version 30.0. Install the real generated
 # compatibility maps; strict vendor policy/runtime approval remains separate.
 PRODUCT_PACKAGES += \
@@ -89,3 +125,7 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     framework_compatibility_matrix.gta3xlwifi.5.xml \
     framework_compatibility_matrix.gta3xlwifi.6.xml
+
+# Keep real platform API/quarter metadata for native BPF helper consumers.
+# This comments-only file declares no BPF loader actions or readiness property.
+PRODUCT_COPY_FILES += $(LOCAL_PATH)/configs/netbpfload-version.rc:$(TARGET_COPY_OUT_SYSTEM)/etc/init/netbpfload.rc
