@@ -7,7 +7,7 @@ import re
 import struct
 import common
 
-_VENDOR_SHA256 = "4357b91fb62970b00f54033ef4b4d6b05d42c227af18d7d9ad1005ec34a66fbc"
+_VENDOR_SHA256 = "4091b26f25034310fd76111c38751fab07f660289e7c5fe59bbd3eb6eb274aff"
 _VENDOR_BYTES = 343932928
 _VENDOR_MOUNT_GUARD = b'#!/sbin/sh\n[ -r /proc/mounts ] || exit 2\nseen=0\nwhile read source mountpoint rest; do\n    seen=1\n    case "$mountpoint" in /vendor|/vendor/*) exit 1 ;; esac\ndone < /proc/mounts\n[ "$seen" = 1 ] || exit 2\nexit 0\n'
 
